@@ -84,8 +84,28 @@ register_phase_one_cb(CkCallback cb) {
     if (thisIndex != 0)
         CkAbort("[UnionFindLib] Phase 1 callback must be registered on first chare only!");
 
+#ifdef AGGREGATION
+    // Quiescence detection does not see union items held in htram buffers
+    // (the library creates HTram with timed flushing off), so quiescence
+    // alone can fire before every union is processed. Wait for quiescence,
+    // then run quiesce(), which flushes the buffers and waits for the items
+    // to be processed. Calling quiesce() here instead would be unsafe: this
+    // message is not ordered after the set_tram_proxy broadcast, so
+    // myTramProxy may not be set yet. After quiescence it is.
+    phase_one_cb = cb;
+    CkStartQD(CkCallback(CkIndex_UnionFindLib::phase_one_quiesced(),
+                         thisProxy[thisIndex]));
+#else
     CkStartQD(cb);
+#endif
 }
+
+#ifdef AGGREGATION
+void UnionFindLib::
+phase_one_quiesced() {
+    quiesce(phase_one_cb);
+}
+#endif
 
 /**
  * @brief Adds vertices to this union find chare
@@ -1598,7 +1618,9 @@ unionFindInitOnePerNode(const CkCallback& ready, CProxy_UFNodeMap node_map,
     #if defined(AGGREGATION) || defined(CONCURRENT_COMPRESSION_WAVE)
         // htram delivers into the element directly, and the wave's entries
         // run on the element; either would race with the inbox's drains.
-        CkAbort("UnionFindLib: spread (UF_SPREAD) is incompatible with "
+        // ::CkAbort: this is a static member function, and the unqualified
+        // name finds the non-static member CkMigratable::CkAbort.
+        ::CkAbort("UnionFindLib: spread (UF_SPREAD) is incompatible with "
                 "AGGREGATION and CONCURRENT_COMPRESSION_WAVE builds\n");
     #endif
         inbox = CProxy_UFInbox::ckNew();

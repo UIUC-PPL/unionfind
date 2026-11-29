@@ -68,6 +68,18 @@ back:
   `CONCURRENT_COMPRESSION_WAVE` since the 2026-08 cleanup, see
   Makefile.common); a dense scheme cannot be.
 
+### Ending the union phase (`register_phase_one_cb`, `quiesce`)
+
+Call `find_components` only after every union request has been processed.
+`register_phase_one_cb(cb)`, called on element 0, sends `cb` at that point.
+
+A client that detects the end of the union phase itself (with its own
+`CkStartQD`, or by counting) must call `quiesce(cb)` on any element and start
+`find_components` from `cb`. In an `AGGREGATION` build, union items can sit in
+htram buffers, which quiescence detection does not see; `quiesce` flushes them
+and waits until they are processed. Without `AGGREGATION` it sends `cb` at
+once.
+
 ### Spreading the union phase over a process's PEs (`spread`, `UF_SPREAD`)
 
 With `unionFindInitOnePerNode*`, the one library element per process lives on
