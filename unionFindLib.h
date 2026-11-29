@@ -103,6 +103,9 @@ class UnionFindLib : public CBase_UnionFindLib {
     // htram state, only present when compiled with aggregation
     tram_t* tram;
     tram_proxy_t myTramProxy;
+    // register_phase_one_cb's callback, held on element 0 until the union
+    // phase's htram buffers have drained (see register_phase_one_cb).
+    CkCallback phase_one_cb;
 #endif
     // Union-phase sends go to the destination process's UFInbox instead of
     // the destination element when this is set (UF_SPREAD=1, one-per-node
@@ -123,6 +126,7 @@ class UnionFindLib : public CBase_UnionFindLib {
         CBase_UnionFindLib::pup(p);
 #ifdef AGGREGATION
         p | myTramProxy; // htram proxy only exists under aggregation
+        p | phase_one_cb;
 #endif
     }
     void ckJustMigrated() {
@@ -213,6 +217,7 @@ class UnionFindLib : public CBase_UnionFindLib {
                                                            bool spread = false);
 #ifdef AGGREGATION
     void set_tram_proxy(tram_proxy_t proxy); // htram wiring, aggregation only
+    void phase_one_quiesced(); // QD target of register_phase_one_cb
 #endif
     void registerGetLocationFromID(std::pair<int, uint64_t> (*gloc)(uint64_t vid));
     void register_phase_one_cb(CkCallback cb);
